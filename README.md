@@ -1,56 +1,88 @@
-# ResolveAI · Phase 3
+# ResolveAI
 
-ResolveAI supports individual complaint tracking through customer-confirmed recovery. Classification jobs remain pending. No AI provider or incident grouping runs at this checkpoint. System checks remain available at /status.
+ResolveAI helps service teams recognize when separate complaints may describe the same disruption. A manager reviews the evidence, sends updates to customers who might be affected, and checks whether service actually recovered for each reporter.
 
-## Try the workflow
+![Incident investigation with three original reporters and eight potentially affected customers, synthetic data](docs/images/incident.png)
 
-1. Register a workspace at /register. In /app/settings add a service and area, then use Team to invite an Agent. Open the one-time invitation privately in a separate browser profile.
-2. Open /support/your-slug in a separate customer session. Register for the service and use Report a problem on /customer. Use only fictional data. Keep the reference shown after submission.
-3. As the agent, open /app/tickets, claim the complaint and start investigating. Try an internal note, a customer update and a request for confirmation. Managers and admins can assign a ticket to an active agent or manager.
-4. Refresh the customer's detail view. Verify the public update is visible and the internal note is absent. Confirm recovery or reopen with a reason. Refresh the inbox to see the result.
+## How a report becomes a recovery
 
-Run `npm.cmd run build` to typecheck all workspaces and build the API and browser bundle.
+1. A business configures a branded support portal, services, areas and staff invitations. Customers register for a service and area.
+2. Submitting a complaint saves the ticket, retry key, timeline entry and classification job together. Retrying the same submission returns the original ticket.
+3. The worker classifies each report. Staff can see the source and review uncertain results. Local rules work with no provider account.
+4. Three distinct customers reporting the same eligible category within 30 minutes in one organization, service and area trigger a candidate. A manager or administrator confirms or dismisses it.
+5. Confirmation records the potential audience at that moment. Matching customers receive in-app notices even if they never submitted a complaint.
+6. Staff publish progress and report restoration. Each reporter can confirm recovery or reopen their own ticket. Private notes stay in the staff workspace.
 
-## Existing Windows installation
+The dashboard separates current workload from time-based activity. Both screenshots show fictional records from local browser sessions.
 
-Use the private launcher on the configured machine from the project root. It starts PostgreSQL on demand and supplies the API signing key outside the OneDrive workspace. Open two PowerShell terminals.
+![Operations overview with report volume, current status and recovery counts](docs/images/dashboard.png)
 
-```powershell
-# Terminal 1
-$db = "$env:LOCALAPPDATA\ResolveAI\db.cmd"
-& $db dev:api
+## Architecture
 
-# Terminal 2
-npm.cmd run dev:web
+```mermaid
+flowchart LR
+  Browser[Customer and staff browsers] --> App[Express API and React build]
+  App --> DB[(PostgreSQL)]
+  DB --> Worker[Leased job processor]
+  Worker --> Classify[Validated classification]
+  Classify --> Rules[Local rules]
+  Classify -. optional .-> Providers[Gemini or Groq]
+  Worker --> DB
 ```
 
-Use http://localhost:5173 exactly. The API validates the browser origin. For tests run `& "$env:LOCALAPPDATA\ResolveAI\db.cmd" test`. No repository .env is needed here. Keep the launcher and key files private. Do not run Compose against the same port while native PostgreSQL is running.
+One Node.js process runs the API and worker. Express serves the built React app on the same origin in production. During development Vite proxies API and health requests. PostgreSQL stores the jobs and business records together.
 
-## Fresh local setup with Compose
+| Location | Responsibility |
+| --- | --- |
+| `apps/web` | React, TypeScript, Vite, React Router, Tailwind and shared light/dark styles |
+| `apps/api/src` | Express, Zod, signed HttpOnly sessions, role and tenant checks, classification and recovery |
+| `apps/api/prisma` | PostgreSQL schema, migrations and optional fictional seed |
+| `packages/shared` | Browser and server response types |
+| `apps/api/tests` | Vitest, Supertest, provider mocks and PostgreSQL integration tests |
 
-Use Node 22 (tested on 22.24.0), npm and Docker Compose with Linux containers. Run from the repository root in PowerShell. Use npm.cmd if PowerShell blocks npm.ps1.
+## Run locally
 
-1. Run `Copy-Item .env.example .env` on first setup only, outside any shared or synced folder. Replace the database placeholders with the same random URL-safe local database password. Use an independent cryptographically random 32-byte value encoded as 64 hexadecimal characters for JWT_SECRET. Keep the two database names distinct. Keep credentials private.
-2. Start the database and install the locked packages.
+Use Node.js 22, npm and PostgreSQL 16. Run commands at the repository root. In Windows PowerShell use `npm.cmd` if script execution is restricted.
 
-```powershell
-docker compose up -d --wait db
-npm.cmd ci
-npm.cmd run db:generate
-npm.cmd run db:deploy
-npm.cmd run db:test
-npm.cmd test
-npm.cmd run build
+1. On a new installation copy `.env.example` to `.env` privately, outside synced storage. Leave existing installations and launchers in place. Generate an independent random 32-byte secret encoded as 64 hex characters for `JWT_SECRET`. Set a separate random URL-safe database password. Replace both connection URL placeholders and `POSTGRES_PASSWORD` on a new Compose installation. Keep AI disabled.
+2. Choose **one** database setup. With native PostgreSQL create separate `resolveai_dev` and `resolveai_test` databases and configure their respective local URLs. Alternatively run `docker compose up -d --wait db`. Compose initializes both databases on the first empty volume. Do not run both servers on port 5432.
+3. Verify that `DATABASE_URL` points to local development and `TEST_DATABASE_URL` to the loopback test database without connection options. Run the following commands.
+
+```sh
+npm ci
+npm run db:generate
+npm run db:deploy
+npm run db:test
+npm test
+npm run build
 ```
 
-Compose creates resolveai_dev and resolveai_test on first volume initialization. If using a local PostgreSQL 16 server instead, create both databases first and set both URLs to match your loopback server. The test command requires TEST_DATABASE_URL and a migrated database. The deployment command uses DATABASE_URL. Never point these steps at production.
+4. Start `npm run dev:api` and `npm run dev:web` in separate terminals. Visit [the local app](http://localhost:5173) using that exact origin. See [system status](http://localhost:5173/status) for health checks.
 
-3. For optional synthetic data, set DEMO_SEED=true and DEMO_PASSWORD to a unique disposable password (12 or more characters, up to 72 UTF-8 bytes) in .env. Run `npm.cmd run db:seed`. Set DEMO_SEED=false again. Existing synthetic organizations are skipped. Inspect counts with the following query on the Compose database.
+### Optional local container preview
 
-```powershell
-docker compose exec db psql -U postgres -d resolveai_dev -c 'SELECT active, count(*) FROM memberships GROUP BY active'
+After applying the development migration above to the Compose database, stop any native API using port 4000. Run `docker compose --profile preview up -d --build --wait` and open [localhost:4000](http://localhost:4000). This profile serves the built app over loopback HTTP in development mode with AI off. It never migrates or seeds the database. Stop with `docker compose --profile preview stop` to preserve the volume. Docker execution is pending verification.
+
+## Demonstration
+
+Run `npm run demo` after test migration. It runs one isolated synthetic scenario with local rules, checks the resulting records, prints counts and cleans up its temporary tenants. The full test suite includes this scenario. Follow the [interactive walkthrough](docs/demo.md) to explore the interface with persistent fictional records.
+
+## Verification
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm audit
 ```
 
-4. Run `npm.cmd run dev:api` and `npm.cmd run dev:web` in separate terminals. Open http://localhost:5173/status and try Check again. The API listens at http://127.0.0.1:4000 by default. Production requires an HTTPS APP_ORIGIN, secure cookies and the built SPA served through Express. No deployment is configured here.
+Lint uses TypeScript diagnostics for unreachable code, switch fallthrough, overrides and unused labels. The [CI workflow](.github/workflows/ci.yml) provisions an isolated PostgreSQL service, installs the lockfile, generates Prisma Client, applies test migrations and runs checks plus image build and Compose validation. It requires no provider keys. See the [workflow runs](https://github.com/sravyasv/resolveai/actions/workflows/ci.yml) for each revision's result.
 
-To stop the local database while preserving its volume, run `docker compose stop db`.
+## Operating boundaries
+
+- Customers choose their own membership. Impact is an estimate. A candidate cannot establish a root cause or prove an outage.
+- Notifications are in-app only. Invitations are single-use links shared privately. Signed sessions expire after two hours. A copied session can remain valid after browser logout until expiry.
+- Job leases support recovery after interruption. External calls can repeat after a crash. Sleeping hosts delay work. Rate limits are process-local and reset on restart.
+- Classification can miss context. Only use fictional reports. Provider tests use mocks. Live model availability and accuracy remain unverified.
+- [Configuration and hosting guide](docs/operations.md) covers private provider testing, security, migration and deployment requirements. No public deployment is claimed. Before scaling, measure notification fan-out and evaluate shared throttling.

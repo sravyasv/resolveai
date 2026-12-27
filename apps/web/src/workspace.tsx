@@ -1,6 +1,9 @@
+import { Link } from 'react-router-dom'
+import { Plus, RadioTower } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Area, Membership, Organization, Service, Session, Staff } from '@resolveai/shared'
 import { History } from './tickets/pages'
+import { CurrentService } from './operations'
 import { api, Copy, Field, Form, List } from './ui'
 
 function Branding({ org }: { org: Organization }) {
@@ -104,7 +107,7 @@ function Catalog({ path, editable }: { path: 'areas' | 'services', editable: boo
 export function Workspace({ user }: { user: Session }) {
   const admin = user.role === 'ADMIN'
   const [tab, select] = useState(admin ? 'Organization' : 'Services')
-  const [collapsed, collapse] = useState(() => matchMedia('(max-width:800px)').matches)
+  const [collapsed, collapse] = useState(true)
   const toggle = useRef<HTMLButtonElement>(null)
   const content = useRef<HTMLElement>(null)
   const tabs = [...(admin ? ['Organization'] : []), 'Services', 'Service areas', ...(user.role !== 'AGENT' ? ['Team'] : [])]
@@ -139,13 +142,21 @@ export function Workspace({ user }: { user: Session }) {
 
 export function Customer({ user }: { user: Session }) {
   const org = user.organization
-  return <div className="portal" style={{ borderTopColor: org.brandColor }}>
-    <div className="kicker">{org.name} / Customer account</div>
-    <h1>Welcome, {user.displayName}</h1>
-    <History />
-    <h2>Your services</h2>
-    <List<Membership> path="me/memberships" empty="You have no active services."
-      render={item => <><b>{item.service.name}</b><span>{item.area.name}</span></>} />
-    <a href={'/support/' + org.slug}>View service updates &rarr;</a>
+  return <div className="customer-home">
+    <div className="welcome">
+      <div><div className="kicker"><span className="dot" style={{ backgroundColor: org.brandColor }}/>{org.name}</div>
+        <h1>Welcome, {user.displayName}</h1></div>
+      <Link className="primary" to="/customer/tickets/new"><Plus size={16}/>Report a problem</Link>
+    </div>
+    <CurrentService />
+    <div className="customer-grid">
+      <History />
+      <section className="surface subscriptions">
+        <h2><RadioTower size={17}/>Your services</h2>
+        <List<Membership> path="me/memberships" empty="You have no active services."
+          render={item => <div><b>{item.service.name}</b><small>{item.area.name}</small></div>} />
+        <a href={'/support/' + org.slug}>View service updates →</a>
+      </section>
+    </div>
   </div>
 }

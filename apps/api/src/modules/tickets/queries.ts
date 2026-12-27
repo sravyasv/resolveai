@@ -9,7 +9,7 @@ export function scope(user: Viewer) {
 }
 export const text = (min: number, max = 2000) => z.string().trim().refine(value =>
   !/[\0\uD800-\uDFFF]/u.test(value) && [...value].length >= min && [...value].length <= max)
-const paging = z.strictObject({
+export const paging = z.strictObject({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   status: z.enum(TicketStatus).optional()
@@ -23,7 +23,7 @@ const filters = paging.extend({
 const name = { select: { name: true } }
 export const summary = {
   id: true, status: true, subject: true, createdAt: true, updatedAt: true,
-  classificationState: true, service: name, area: name
+  classificationState: true, classificationSource: true, service: name, area: name
 } as const
 const staffFields = {
   customer: { select: { displayName: true } }, assignedTo: { select: { id: true, displayName: true } },
@@ -59,6 +59,10 @@ export async function detail(db: PrismaClient | Prisma.TransactionClient, user: 
     where: { ...scope(user), id },
     select: {
       ...fields(user), description: true, resolvedAt: true, customerConfirmedAt: true, firstResponseAt: true,
+      ...(customer ? {} : {
+        summary: true, evidence: true, classifiedAt: true, needsReview: true, classificationRevision: true,
+        incident: { select: { id: true, status: true, correlationRuleVersion: true } }
+      }),
       TimelineEvent_ticket: {
         where: { organizationId: user.organizationId, ...(customer ? { visibility: 'CUSTOMER_PUBLIC' as const } : {}) },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -71,5 +75,13 @@ export async function detail(db: PrismaClient | Prisma.TransactionClient, user: 
   })
   if (!ticket) throw missing()
   const { TimelineEvent_ticket: timeline, ...data } = ticket
+  if (customer) {
+    const incident = await db.incident.findFirst({
+      where: { organizationId: user.organizationId, status: { in: ['CONFIRMED','INVESTIGATING','RESOLVED'] },
+        Ticket_incident: { some: { ...scope(user), id } } },
+      select: { status: true, publicNote: true }
+    })
+    if (incident) return { ...data, timeline, serviceUpdate: incident }
+  }
   return { ...data, timeline }
 }

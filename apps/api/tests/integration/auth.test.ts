@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
-import { afterAll, expect, it } from 'vitest'
+import { afterAll, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { SignJWT } from 'jose'
 import { compare } from 'bcryptjs'
@@ -51,6 +51,28 @@ afterAll(async () => {
     db.organization.deleteMany({ where: { id: where.organizationId } })
   ])
   await db.$disconnect()
+})
+
+it('rejects oversized and malformed bodies, denies foreign origins and logs only safe request fields', async () => {
+  const { app } = client()
+  const marker = randomUUID()
+  const path = '/api/v1/auth/login'
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  try {
+    const large = await request(app).post(path).set('Origin', origin).send({ password: marker.repeat(1000) }).expect(400)
+    expect(large.body.error.code).toBe('INVALID_INPUT')
+    const invalid = await request(app).post(path).set('Origin', origin).type('json').send('{' + marker).expect(400)
+    const denied = await request(app).post(path).set('Origin', 'https://foreign.example')
+      .set('Authorization', marker).set('Cookie', 'test=' + marker).send({ password: marker }).expect(403)
+    expect(denied.headers['access-control-allow-origin']).toBeUndefined()
+    await request(app).post(path).send({}).expect(403)
+    await request(app).get('/api/v1/public/organizations/' + marker + '?q=' + marker).expect(404)
+    expect(log.mock.calls.length).toBeGreaterThanOrEqual(5)
+    expect(JSON.stringify(log.mock.calls)).toContain(denied.headers['x-request-id'])
+    expect(JSON.stringify([log.mock.calls, large.body, invalid.body, denied.body])).not.toContain(marker)
+  } finally {
+    log.mockRestore()
+  }
 })
 
 it('hashes passwords, normalizes login and clears the cookie on logout', async () => {

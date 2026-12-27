@@ -4,31 +4,17 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import type { HealthResponse, Session, ApiResponse } from '@resolveai/shared'
 import { Access, Landing, Support } from './access'
 import { Customer, Workspace } from './workspace'
-import { channel, Failure, api, home, Form, useResource, Pending } from './ui'
+import { channel, home, useResource, Pending } from './ui'
 import './styles.css'
 import './design.css'
 import { Inbox, CustomerDetail, NewComplaint } from './tickets/pages'
 import './tickets/tickets.css'
-
-function Theme() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') ?? 'system')
-  useEffect(() => {
-    const system = matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => {
-      document.documentElement.dataset.theme = theme === 'system' ? (system.matches ? 'dark' : 'light') : theme
-    }
-    apply()
-    system.addEventListener('change', apply)
-    return () => system.removeEventListener('change', apply)
-  }, [theme])
-  return <label className="text-sm">Theme <select className="ml-1" value={theme}
-    onChange={event => {
-      setTheme(event.target.value)
-      localStorage.setItem('theme', event.target.value)
-    }}>
-    <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-  </select></label>
-}
+import { Notifications, Audit } from './operations'
+import { Dashboard } from './dashboard'
+import { Incidents } from './incidents'
+import './operations.css'
+import { Frame } from './frame'
+import './frame.css'
 
 async function check(status: HealthResponse['data']['status']) {
   try {
@@ -48,7 +34,7 @@ function Status() {
     void Promise.all([check('live'), check('ready')]).then(setResults)
   }, [attempt])
   return <>
-    <h1 className="text-4xl font-semibold tracking-tight">System status</h1>
+    <h1 className="health-title">System status</h1>
     <p className="mt-3">Check the services that power ResolveAI.</p>
     <section aria-label="Service checks" className="mt-8 rounded-lg border px-5 sm:px-7">
       <ul aria-live="polite">
@@ -74,6 +60,12 @@ function Shell() {
   function privatePage(path: string) {
     if (checking) return <Pending error={error} />
     if (!user) return <Navigate to="/login" replace />
+    if (path === '/app/notifications') return <Notifications user={user} />
+    if (user.role !== 'CUSTOMER') {
+      if (path === '/app/dashboard') return <Dashboard user={user} />
+      if (path.startsWith('/app/incidents')) return <Incidents user={user} />
+      if (path === '/app/audit' && user.role !== 'AGENT') return <Audit />
+    }
     if (path.startsWith('/app/tickets') && user.role !== 'CUSTOMER') return <Inbox user={user} />
     if (user.role === 'CUSTOMER') {
       if (path === '/customer/tickets/new') return <NewComplaint />
@@ -89,39 +81,21 @@ function Shell() {
     return () => { channel.onmessage = null; removeEventListener('pageshow', sync) }
   }, [])
   return <>
-    <header>
-      <a className="wordmark" href="/">
-        <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
-          <path d="M4 25V5h13a7 7 0 0 1 0 14H9m7-1 9 8" stroke="currentColor" strokeWidth="4"/>
-        </svg>ResolveAI
-      </a>
-      {user && user.role !== 'CUSTOMER' && <a href="/app/tickets">Complaint inbox</a>}
-      <a href="/status" className="status-link">System status</a>
-      <Theme />
-      {user && <div className="account">
-        <a href={home(user)}>{user.organization.name}<small>{user.displayName} / {user.role.toLowerCase()}</small></a>
-        <Form label="Sign out" submit={async () => {
-          try { await api('auth/logout', 'POST', {}) }
-          catch (err) { if (!(err instanceof Failure && err.status === 401)) throw err }
-          channel.postMessage('changed')
-          location.replace('/')
-        }} />
-      </div>}
-    </header>
-    <main>
+    <Frame user={user}>
       <Routes>
         <Route path="/" element={<Landing user={user} />} />
-        <Route path="/status" element={<div className="mx-auto max-w-2xl py-14"><Status /></div>} />
+        <Route path="/status" element={<div className="health"><Status /></div>} />
         <Route path="/login" element={<Access mode="login" />} />
         <Route path="/register" element={<Access mode="register" />} />
         <Route path="/invite/:token" element={<Access mode="invite" />} />
         <Route path="/support/:slug" element={<Support />} />
         <Route path="/support/:slug/register" element={<Support register />} />
-        {['/app', '/app/settings', '/app/tickets/:id?', '/customer', '/customer/tickets/new', '/customer/tickets/:id'].map(path =>
+        {['/app/dashboard','/app/incidents/:id?','/app/notifications','/app/audit',
+          '/app', '/app/settings', '/app/tickets/:id?', '/customer', '/customer/tickets/new', '/customer/tickets/:id'].map(path =>
           <Route key={path} path={path} element={privatePage(path)} />)}
         <Route path="*" element={<a href="/">Page not found. Return home</a>} />
       </Routes>
-    </main>
+    </Frame>
   </>
 }
 

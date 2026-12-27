@@ -10,15 +10,25 @@ import type { ApiError, HealthResponse } from '@resolveai/shared'
 const web = fileURLToPath(new URL('../../web/dist/', import.meta.url))
 
 function fail(res: Response, status: number, code: string, message: string) {
+  res.locals.errorCode = code
   res.status(status).json({
     error: { code, message, requestId: res.locals.requestId, details: [] }
   } satisfies ApiError)
 }
 
-export function createApp(checkDatabase: () => Promise<void>, production = false, limit = 120, api?: ApiOptions) {
+export function createApp(checkDatabase: () => Promise<void>, production = false, limit = 120, api?: ApiOptions,
+  serveWeb = production) {
   const app = express()
-  app.use(helmet({ contentSecurityPolicy: {
-    directives: { 'upgrade-insecure-requests': production ? [] : null }
+  // No verified proxy chain. Ignore client-supplied forwarding metadata, including in IP limits.
+  app.set('trust proxy', false)
+  app.use((req, _res, next) => {
+    delete req.headers.forwarded
+    delete req.headers['x-forwarded-for']
+    next()
+  })
+  app.use(helmet({ strictTransportSecurity: production, contentSecurityPolicy: {
+    directives: { 'upgrade-insecure-requests': production ? [] : null, 'frame-ancestors': ["'none'"],
+      'form-action': ["'self'"], 'connect-src': ["'self'"], 'font-src': ["'self'"] }
   }}))
   app.use((req, res, next) => {
     const requestId = randomUUID()
@@ -26,7 +36,7 @@ export function createApp(checkDatabase: () => Promise<void>, production = false
     res.set('X-Request-Id', requestId)
     const start = performance.now()
     res.on('finish', () => console.info(JSON.stringify({
-      requestId, route: req.route?.path ?? 'unmatched', status: res.statusCode,
+      requestId, route: req.route?.path ?? 'unmatched', status: res.statusCode, code: res.locals.errorCode,
       durationMs: Math.round(performance.now() - start)
     })))
     next()
@@ -55,7 +65,7 @@ export function createApp(checkDatabase: () => Promise<void>, production = false
   if (api) app.use('/api/v1', routes(api, production))
   const missing = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Route not found.')
   app.use(['/api', '/health'], (_req, res) => missing(res))
-  if (production) {
+  if (serveWeb) {
     app.use('/assets', express.static(web + 'assets', { immutable: true, maxAge: '1y' }))
     app.get('/{*path}', (req, res) => {
       if (!req.accepts('html') || req.path.startsWith('/assets/')) return missing(res)

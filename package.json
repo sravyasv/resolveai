@@ -15,6 +15,8 @@
     "dev:api": "node --env-file-if-exists=.env --watch --import tsx apps/api/src/server.ts",
     "dev:web": "npm run dev -w @resolveai/web",
     "typecheck": "npm run typecheck --workspaces",
+    "lint": "tsc --noEmit --noFallthroughCasesInSwitch --noImplicitOverride --allowUnreachableCode false --allowUnusedLabels false -p apps/api && tsc --noEmit --noFallthroughCasesInSwitch --noImplicitOverride --allowUnreachableCode false --allowUnusedLabels false -p apps/web",
+    "demo": "npm test -- apps/api/tests/integration/incidents.test.ts -t \"Section 12 replay\" --reporter=verbose",
     "test": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run",
     "build": "npm run typecheck && npm run build --workspaces --if-present",
     "start": "node --env-file-if-exists=.env apps/api/dist/server.js",

@@ -7,6 +7,7 @@ import { profile, sessions } from './auth/session.js'
 import { authService } from './auth/service.js'
 import { setup } from './organizations/setup.js'
 import { ticketRoutes } from './tickets/routes.js'
+import { incidentRoutes } from './incidents/routes.js'
 
 export type ApiOptions = { db: PrismaClient, config: AuthConfig }
 export function routes({ db, config }: ApiOptions, production: boolean) {
@@ -44,6 +45,7 @@ export function routes({ db, config }: ApiOptions, production: boolean) {
 
   const protectedRoute = [session.authenticate, throttle(120, 1, true)]
   ticketRoutes(api, db, protectedRoute)
+  incidentRoutes(api, db, protectedRoute)
   api.post('/auth/logout', ...protectedRoute, (req, res) => {
     z.strictObject({}).parse(req.body ?? {})
     session.clear(res)

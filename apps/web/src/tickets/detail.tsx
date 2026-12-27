@@ -1,9 +1,15 @@
+import { LockKeyhole, Send, CircleCheck, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { ApiResponse, Session, Staff, Ticket } from '@resolveai/shared'
 import { api, Form, Pending, useResource } from '../ui'
 import { Badge, Reference, When } from './parts'
+import { Triage } from './triage'
+
+const pending = (response: ApiResponse<Ticket>) => response.data.classificationState === 'PENDING'
 
 const titles: Record<string, string> = {
+  CLASSIFICATION_REVIEWED: 'Classification reviewed',
+  SERVICE_UPDATE: 'Service update',
   SUBMITTED: 'Complaint received', CLAIMED: 'Claimed', ASSIGNED: 'Assignment',
   STARTED: 'Investigation started', UPDATE: 'Support update', INTERNAL_NOTE: 'Team note',
   CONFIRMATION_REQUESTED: 'Recovery check', RECOVERY_CONFIRMED: 'Recovery confirmed',
@@ -67,11 +73,11 @@ function Operations({ ticket, user, staff, act }: StaffProps & { ticket: Ticket,
         </Form> : !assigned && <small>{staff ? 'An active agent or manager is needed.' : 'Loading staff...'}</small>)}
       {canWork && canStart && <Form label="Start investigation" submit={() => act('start')} />}
     </div>
-    {canWork && <div className="compose">
+    {canWork && <div className={'compose ' + (mode === 'internal' ? 'private-note' : mode)}>
       <div className="switch">
-        <button aria-pressed={mode === 'internal'} onClick={() => select('internal')}>Internal note</button>
-        <button aria-pressed={mode === 'public'} onClick={() => select('public')}>Customer update</button>
-        {ticket.status === 'IN_PROGRESS' && <button aria-pressed={mode === 'ready'} onClick={() => select('ready')}>Request confirmation</button>}
+        <button aria-pressed={mode === 'internal'} onClick={() => select('internal')}><LockKeyhole size={14}/>Internal note</button>
+        <button aria-pressed={mode === 'public'} onClick={() => select('public')}><Send size={14}/>Customer update</button>
+        {ticket.status === 'IN_PROGRESS' && <button aria-pressed={mode === 'ready'} onClick={() => select('ready')}><CircleCheck size={14}/>Request confirmation</button>}
       </div>
       <Form key={mode} reset label={mode === 'ready' ? 'Request confirmation' : mode === 'internal' ? 'Save internal note' : 'Send update'}
         submit={async ({ message }) => {
@@ -90,7 +96,7 @@ function Operations({ ticket, user, staff, act }: StaffProps & { ticket: Ticket,
 type DetailProps = { id: string, revision: number, refresh: () => void } & Partial<StaffProps>
 export function Detail({ id, revision, refresh, user, staff }: DetailProps) {
   const path = (user ? 'tickets/' : 'me/tickets/') + encodeURIComponent(id)
-  const { data, error } = useResource<ApiResponse<Ticket>>(path, revision)
+  const { data, error } = useResource<ApiResponse<Ticket>>(path, revision, pending)
   const [notice, setNotice] = useState('')
   if (!data) return <Pending error={error} />
   const ticket = data.data
@@ -103,14 +109,13 @@ export function Detail({ id, revision, refresh, user, staff }: DetailProps) {
   return <article className="ticket-detail">
     <div className="ticket-meta"><Reference row={ticket} /><Badge status={ticket.status} />
       {user && <a className="jump" href="#activity">Activity ({ticket.timeline.length})</a>}
-      <button className="refresh" onClick={() => { setNotice(''); refresh() }}>Refresh</button>
+      <button className="refresh" onClick={() => { setNotice(''); refresh() }}><RefreshCw size={14}/>Refresh</button>
     </div>
     <h2>{ticket.subject}</h2>
     <p className="byline">{ticket.customer && <b>{ticket.customer.displayName} &middot; </b>}
       {ticket.service.name} / {ticket.area.name} &middot; <When date={ticket.createdAt} /></p>
     <p className="description">{ticket.description}</p>
-    <small>Classification &middot; {ticket.classificationState === 'PENDING' ? 'Pending' : ticket.classificationState}
-      {ticket.classificationSource && ' / ' + ticket.classificationSource}</small>
+    <Triage key={ticket.classificationRevision} ticket={ticket} user={user} act={act} />
     {notice && <div className="saved" role="status">{notice}</div>}
     {user ? <Operations key={ticket.status + ticket.assignedTo?.id} ticket={ticket} user={user} staff={staff} act={act} />
       : <Recovery key={ticket.status} ticket={ticket} act={act} />}

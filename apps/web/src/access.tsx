@@ -1,4 +1,5 @@
 import { useParams, useSearchParams } from 'react-router-dom'
+import { ServiceNotices } from './operations'
 import type { ApiResponse, Portal, Session } from '@resolveai/shared'
 import { channel, api, Field, Form, home, Password, Pending, useResource } from './ui'
 
@@ -56,7 +57,7 @@ function Signal() {
     {[0,1,2,3,4,5,6,7,8].map(i => <path key={i}
       d={'M-5 ' + (24 + i*19) + ' H75 C170 ' + (24 + i*19) + ' 170 88 250 88 S350 ' + (i*16) + ' 505 ' + (i*16)}
       stroke="currentColor" strokeWidth="1.6" />)}
-    <circle cx="250" cy="88" r="18" fill="#123d40" stroke="currentColor" />
+    <circle cx="250" cy="88" r="18" fill="#132333" stroke="currentColor" />
     <path d="M242 88l6 6 10-12" stroke="white" strokeWidth="3" />
   </svg>
 }
@@ -97,11 +98,7 @@ export function Support({ register = false }: { register?: boolean }) {
         : <p>Registration opens when services and areas are available.</p>}
     </div>
     <h2>Service updates</h2>
-    <ul className="rows">{org.incidents.map((incident, i) => <li key={i}>
-      <div><b>{incident.service.name} / {incident.area.name}</b><p>{incident.publicNote}</p></div>
-      <span>{incident.status === 'CONFIRMED' ? 'Confirmed' : 'Investigating'}</span>
-    </li>)}</ul>
-    {!org.incidents.length && <p>No active service notices published.</p>}
+    <ServiceNotices items={org.incidents} />
     <div className="pair"><div><h3>Services</h3><p>{org.services.map(s => s.name).join(', ') || 'None listed'}</p></div>
       <div><h3>Service areas</h3><p>{org.areas.map(s => s.name).join(', ') || 'None listed'}</p></div></div>
   </div>

@@ -1,3 +1,4 @@
+export type * from './operations.js'
 export type ApiResponse<T> = { data: T }
 export type ApiError = { error: { code: string, message: string, requestId: string, details: unknown[] } }
 export type HealthResponse = ApiResponse<{ status: 'live' | 'ready' }>
@@ -32,6 +33,13 @@ export type TicketRow = {
   classificationSource?: string | null
 }
 export type Ticket = TicketRow & {
+  summary?: string | null
+  evidence?: string[] | null
+  needsReview?: boolean
+  classifiedAt?: string | null
+  classificationRevision?: number
+  incident?: { id: string, status: string, correlationRuleVersion: string } | null
+  serviceUpdate?: { status: string, publicNote: string }
   description: string
   firstResponseAt: string | null
   resolvedAt: string | null

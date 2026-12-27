@@ -1,3 +1,4 @@
+import { Button, Empty } from './primitives'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ApiResponse, Page, Session } from '@resolveai/shared'
 
@@ -23,19 +24,54 @@ export function home(user: Session) {
   if (user.role === 'ADMIN') return '/app/settings'
   return user.role === 'CUSTOMER' ? '/customer' : '/app'
 }
-export function useResource<T>(path: string, reload = 0): { data?: T, error?: Failure } {
+export function useResource<T>(path: string, reload = 0, pending?: (data: T) => boolean): { data?: T, error?: Failure } {
   const [result, set] = useState<{ path: string, data?: T, error?: Failure }>()
   useEffect(() => {
     let live = true
-    request<T>(path).then(data => { if (live) set({ path, data }) })
-      .catch(error => { if (live) set({ path, error }) })
-    return () => { live = false }
-  }, [path, reload])
+    let timer: number | undefined
+    let waiting = false
+    let delay = 5000
+    function resume() {
+      if (!waiting || document.hidden || !navigator.onLine) return
+      window.clearTimeout(timer)
+      void load()
+    }
+    async function load() {
+      const polling = waiting
+      waiting = false
+      try {
+        const data = await request<T>(path)
+        if (!live) return
+        set({ path, data })
+        if (!pending?.(data)) return
+      } catch (error) {
+        if (!live) return
+        if (!polling || !(error instanceof Failure) || (error.status > 0 && error.status < 500 && error.status !== 429)) {
+          set({ path, error: error as Failure })
+          return
+        }
+      }
+      waiting = true
+      timer = window.setTimeout(resume, delay)
+      delay = Math.min(delay * 2, 10000)
+    }
+    void load()
+    if (pending) {
+      document.addEventListener('visibilitychange', resume)
+      window.addEventListener('online', resume)
+    }
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('online', resume)
+    }
+  }, [path, reload, pending])
   return result?.path === path ? result : {}
 }
 export function Pending({ error }: { error?: Failure }) {
   return error ? <div role="alert">{error.message} <button onClick={() => location.reload()}>Retry</button></div>
-    : <p role="status">Loading&hellip;</p>
+    : <div className="skeleton" role="status"><span className="sr-only">Loading…</span><i /><i /><i /></div>
 }
 export function List<T extends { id: string }>({ path, revision = 0, render, empty }: {
   path: string, revision?: number, render: (item: T) => ReactNode, empty: string
@@ -46,7 +82,7 @@ export function List<T extends { id: string }>({ path, revision = 0, render, emp
   const { limit, total } = data.pagination
   return <>
     {data.data.length ? <ul className="rows">{data.data.map(item => <li key={item.id}>{render(item)}</li>)}</ul>
-      : <p className="empty">{empty}</p>}
+      : <Empty>{empty}</Empty>}
     {(page > 1 || page * limit < total) && <div className="actions">
       <button disabled={page === 1} onClick={() => change(page - 1)}>Previous</button>
       Page {page}
@@ -65,6 +101,14 @@ export function Form({ children, label, submit, reset, style = '', success }: {
   return <form className={style} onSubmit={async e => {
     e.preventDefault()
     if (busy) return
+    for (const field of e.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea[required],input[required]:not([type=password]):not([name=password])')) {
+      if (!field.value.trim()) {
+        field.setCustomValidity('Enter a value other than spaces.')
+        field.reportValidity()
+        field.setCustomValidity('')
+        return
+      }
+    }
     const form = e.currentTarget
     const values = Object.fromEntries(new FormData(form)) as Fields
     fail(undefined)
@@ -79,7 +123,7 @@ export function Form({ children, label, submit, reset, style = '', success }: {
     } catch (err) { fail(err as Failure) } finally { setBusy(false) }
   }} onChange={() => setDone(false)}>
     {children}
-    <button className="primary" disabled={busy}>{busy ? 'Working...' : label}</button>
+    <Button type="submit" className="primary" aria-busy={busy} disabled={busy}>{busy ? 'Working…' : label}</Button>
     {done && success && <span role="status">{success}</span>}
     {error && <div role="alert">{error.message} {error.status === 401 && label !== 'Sign in' && <a href="/login">Sign in</a>}</div>}
   </form>
