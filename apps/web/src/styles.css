@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --canvas: #f6f8f8;
+  --surface: white;
+  --ink: #132e34;
+  --muted: #53666b;
+  --line: #d6e0df;
+  --accent: #00695d;
+  --danger: #ab3723;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --canvas: #0d191e;
+  --surface: #15262c;
+  --ink: #edf6f5;
+  --muted: #aec3c7;
+  --line: #33474d;
+  --accent: #70e1c8;
+  --danger: #ffa590;
+}
+body { background: var(--canvas); color: var(--ink); font-family: "Segoe UI", sans-serif; }
+header, section { background: var(--surface); }
+header, section, li, button, select { border-color: var(--line); }
+select, button { padding: .5rem .8rem; border-width: 1px; border-radius: .4rem; cursor: pointer; }
+option { background: var(--surface); }
+button:hover, select:hover { border-color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+button:disabled { cursor: wait; color: var(--muted); }
+p, label { color: var(--muted); }
+strong, svg { color: var(--accent); }
+strong[data-state="Unavailable"] { color: var(--danger); }
+strong[data-state="Checking"] { color: var(--muted); }

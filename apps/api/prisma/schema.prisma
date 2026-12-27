@@ -1,0 +1,397 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  AGENT
+  MANAGER
+  ADMIN
+}
+
+enum Category {
+  CONNECTIVITY
+  PERFORMANCE
+  BILLING
+  DELIVERY
+  SERVICE_UNAVAILABLE
+  FACILITY
+  OTHER
+}
+
+enum Urgency {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_CUSTOMER
+  RESOLVED
+  REOPENED
+}
+
+enum ClassificationState {
+  PENDING
+  CLASSIFIED
+  REVIEW_REQUIRED
+}
+
+enum ClassificationSource {
+  GEMINI
+  GROQ
+  RULES
+  MANUAL
+}
+
+enum IncidentStatus {
+  CANDIDATE
+  CONFIRMED
+  INVESTIGATING
+  DISMISSED
+  RESOLVED
+}
+
+enum Visibility {
+  INTERNAL
+  CUSTOMER_PUBLIC
+}
+
+enum JobKind {
+  CLASSIFY_TICKET
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+model Organization {
+  id                  String               @id @default(uuid()) @db.Uuid
+  slug                String               @unique
+  name                String
+  industry            String               @default("Other")
+  brandColor          String               @default("#006B60")
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
+  users               User[]               @relation("User_organization")
+  staffInvites        StaffInvite[]        @relation("StaffInvite_organization")
+  services            Service[]            @relation("Service_organization")
+  areas               Area[]               @relation("Area_organization")
+  memberships         Membership[]         @relation("Membership_organization")
+  incidents           Incident[]           @relation("Incident_organization")
+  tickets             Ticket[]             @relation("Ticket_organization")
+  incidentImpacts     IncidentImpact[]     @relation("IncidentImpact_organization")
+  timelineEvents      TimelineEvent[]      @relation("TimelineEvent_organization")
+  notifications       Notification[]       @relation("Notification_organization")
+  auditEvents         AuditEvent[]         @relation("AuditEvent_organization")
+  idempotencyRequests IdempotencyRequest[] @relation("IdempotencyRequest_organization")
+  jobs                Job[]                @relation("Job_organization")
+
+  @@map("organizations")
+}
+
+model User {
+  id                       String               @id @default(uuid()) @db.Uuid
+  organizationId           String               @db.Uuid
+  organization             Organization         @relation("User_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  emailNormalized          String
+  passwordHash             String
+  displayName              String
+  role                     Role
+  active                   Boolean              @default(true)
+  createdAt                DateTime             @default(now()) @db.Timestamptz(3)
+  lastLoginAt              DateTime?            @db.Timestamptz(3)
+  StaffInvite_createdBy    StaffInvite[]        @relation("StaffInvite_createdBy")
+  Membership_customer      Membership[]         @relation("Membership_customer")
+  Incident_manager         Incident[]           @relation("Incident_manager")
+  Ticket_customer          Ticket[]             @relation("Ticket_customer")
+  Ticket_assignedTo        Ticket[]             @relation("Ticket_assignedTo")
+  IncidentImpact_customer  IncidentImpact[]     @relation("IncidentImpact_customer")
+  TimelineEvent_actor      TimelineEvent[]      @relation("TimelineEvent_actor")
+  Notification_recipient   Notification[]       @relation("Notification_recipient")
+  AuditEvent_actor         AuditEvent[]         @relation("AuditEvent_actor")
+  IdempotencyRequest_actor IdempotencyRequest[] @relation("IdempotencyRequest_actor")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, emailNormalized])
+  @@map("users")
+}
+
+model StaffInvite {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation("StaffInvite_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdById     String       @db.Uuid
+  createdBy       User         @relation("StaffInvite_createdBy", fields: [organizationId, createdById], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  emailNormalized String
+  role            Role
+  tokenHash       String       @unique
+  expiresAt       DateTime     @db.Timestamptz(3)
+  usedAt          DateTime?    @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("staff_invites")
+}
+
+model Service {
+  id                 String       @id @default(uuid()) @db.Uuid
+  organizationId     String       @db.Uuid
+  organization       Organization @relation("Service_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name               String
+  active             Boolean      @default(true)
+  Membership_service Membership[] @relation("Membership_service")
+  Incident_service   Incident[]   @relation("Incident_service")
+  Ticket_service     Ticket[]     @relation("Ticket_service")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@map("services")
+}
+
+model Area {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation("Area_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name            String
+  code            String
+  active          Boolean      @default(true)
+  Membership_area Membership[] @relation("Membership_area")
+  Incident_area   Incident[]   @relation("Incident_area")
+  Ticket_area     Ticket[]     @relation("Ticket_area")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@map("areas")
+}
+
+model Membership {
+  id                        String           @id @default(uuid()) @db.Uuid
+  organizationId            String           @db.Uuid
+  organization              Organization     @relation("Membership_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customerId                String           @db.Uuid
+  customer                  User             @relation("Membership_customer", fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  serviceId                 String           @db.Uuid
+  service                   Service          @relation("Membership_service", fields: [organizationId, serviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  areaId                    String           @db.Uuid
+  area                      Area             @relation("Membership_area", fields: [organizationId, areaId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  active                    Boolean          @default(true)
+  Ticket_membership         Ticket[]         @relation("Ticket_membership")
+  IncidentImpact_membership IncidentImpact[] @relation("IncidentImpact_membership")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, customerId, serviceId, areaId])
+  @@unique([organizationId, id, customerId, serviceId, areaId])
+  @@unique([organizationId, id, customerId])
+  @@index([organizationId, serviceId, areaId, active])
+  @@map("memberships")
+}
+
+model Incident {
+  id                      String           @id @default(uuid()) @db.Uuid
+  organizationId          String           @db.Uuid
+  organization            Organization     @relation("Incident_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  serviceId               String           @db.Uuid
+  service                 Service          @relation("Incident_service", fields: [organizationId, serviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  areaId                  String           @db.Uuid
+  area                    Area             @relation("Incident_area", fields: [organizationId, areaId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  managerId               String?          @db.Uuid
+  manager                 User?            @relation("Incident_manager", fields: [organizationId, managerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  category                Category
+  status                  IncidentStatus   @default(CANDIDATE)
+  firstReportAt           DateTime         @db.Timestamptz(3)
+  lastReportAt            DateTime         @db.Timestamptz(3)
+  createdAt               DateTime         @default(now()) @db.Timestamptz(3)
+  confirmedAt             DateTime?        @db.Timestamptz(3)
+  resolvedAt              DateTime?        @db.Timestamptz(3)
+  title                   String
+  evidence                Json             @db.JsonB
+  publicNote              String?
+  dismissalReason         String?
+  resolutionNote          String?
+  correlationRuleVersion  String
+  Ticket_incident         Ticket[]         @relation("Ticket_incident")
+  IncidentImpact_incident IncidentImpact[] @relation("IncidentImpact_incident")
+  TimelineEvent_incident  TimelineEvent[]  @relation("TimelineEvent_incident")
+  Notification_incident   Notification[]   @relation("Notification_incident")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, serviceId, areaId, category])
+  @@index([organizationId, serviceId, areaId, category, status])
+  @@map("incidents")
+}
+
+model Ticket {
+  id                              String                @id @default(uuid()) @db.Uuid
+  organizationId                  String                @db.Uuid
+  organization                    Organization          @relation("Ticket_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customerId                      String                @db.Uuid
+  customer                        User                  @relation("Ticket_customer", fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  serviceId                       String                @db.Uuid
+  service                         Service               @relation("Ticket_service", fields: [organizationId, serviceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  areaId                          String                @db.Uuid
+  area                            Area                  @relation("Ticket_area", fields: [organizationId, areaId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  membershipId                    String                @db.Uuid
+  membership                      Membership            @relation("Ticket_membership", fields: [organizationId, membershipId, customerId, serviceId, areaId], references: [organizationId, id, customerId, serviceId, areaId], onDelete: Restrict, onUpdate: Restrict)
+  assignedToId                    String?               @db.Uuid
+  assignedTo                      User?                 @relation("Ticket_assignedTo", fields: [organizationId, assignedToId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  incidentId                      String?               @db.Uuid
+  incident                        Incident?             @relation("Ticket_incident", fields: [organizationId, incidentId, serviceId, areaId, category], references: [organizationId, id, serviceId, areaId, category], onDelete: Restrict, onUpdate: Restrict)
+  subject                         String                @db.VarChar(120)
+  description                     String                @db.VarChar(2000)
+  status                          TicketStatus          @default(OPEN)
+  category                        Category?
+  urgency                         Urgency?
+  classificationState             ClassificationState   @default(PENDING)
+  classificationSource            ClassificationSource?
+  summary                         String?               @db.VarChar(240)
+  evidence                        Json?                 @db.JsonB
+  needsReview                     Boolean               @default(false)
+  classifiedAt                    DateTime?             @db.Timestamptz(3)
+  classificationRevision          Int                   @default(0)
+  groupingSuppressedUntil         DateTime?             @db.Timestamptz(3)
+  createdAt                       DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                       DateTime              @updatedAt @db.Timestamptz(3)
+  firstResponseAt                 DateTime?             @db.Timestamptz(3)
+  resolvedAt                      DateTime?             @db.Timestamptz(3)
+  customerConfirmedAt             DateTime?             @db.Timestamptz(3)
+  TimelineEvent_ticket            TimelineEvent[]       @relation("TimelineEvent_ticket")
+  Notification_ticket             Notification[]        @relation("Notification_ticket")
+  IdempotencyRequest_resultTicket IdempotencyRequest[]  @relation("IdempotencyRequest_resultTicket")
+  Job_ticket                      Job[]                 @relation("Job_ticket")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, customerId])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, assignedToId, status])
+  @@index([organizationId, customerId, createdAt])
+  @@index([organizationId, serviceId, areaId, category, createdAt])
+  @@map("tickets")
+}
+
+model IncidentImpact {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation("IncidentImpact_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  incidentId     String       @db.Uuid
+  incident       Incident     @relation("IncidentImpact_incident", fields: [organizationId, incidentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  customerId     String       @db.Uuid
+  customer       User         @relation("IncidentImpact_customer", fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  membershipId   String       @db.Uuid
+  membership     Membership   @relation("IncidentImpact_membership", fields: [organizationId, membershipId, customerId], references: [organizationId, id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, incidentId, membershipId])
+  @@map("incident_impacts")
+}
+
+model TimelineEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation("TimelineEvent_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorId        String?      @db.Uuid
+  actor          User?        @relation("TimelineEvent_actor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  ticketId       String?      @db.Uuid
+  ticket         Ticket?      @relation("TimelineEvent_ticket", fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  incidentId     String?      @db.Uuid
+  incident       Incident?    @relation("TimelineEvent_incident", fields: [organizationId, incidentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  eventType      String
+  visibility     Visibility
+  message        String
+  metadata       Json         @db.JsonB
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("timeline_events")
+}
+
+model Notification {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation("Notification_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recipientId    String       @db.Uuid
+  recipient      User         @relation("Notification_recipient", fields: [organizationId, recipientId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  ticketId       String?      @db.Uuid
+  ticket         Ticket?      @relation("Notification_ticket", fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  incidentId     String?      @db.Uuid
+  incident       Incident?    @relation("Notification_incident", fields: [organizationId, incidentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind           String
+  message        String
+  dedupeKey      String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  readAt         DateTime?    @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, recipientId, dedupeKey])
+  @@index([organizationId, recipientId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation("AuditEvent_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorId        String?      @db.Uuid
+  actor          User?        @relation("AuditEvent_actor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  action         String
+  targetType     String
+  targetId       String       @db.Uuid
+  requestId      String?
+  metadata       Json         @db.JsonB
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@map("audit_events")
+}
+
+model IdempotencyRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation("IdempotencyRequest_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorId        String       @db.Uuid
+  actor          User         @relation("IdempotencyRequest_actor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  resultTicketId String       @db.Uuid
+  resultTicket   Ticket       @relation("IdempotencyRequest_resultTicket", fields: [organizationId, resultTicketId, actorId], references: [organizationId, id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  endpoint       String
+  key            String       @db.VarChar(100)
+  payloadHash    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, actorId, endpoint, key])
+  @@map("idempotency_requests")
+}
+
+model Job {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation("Job_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ticketId       String?      @db.Uuid
+  ticket         Ticket?      @relation("Job_ticket", fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind           JobKind
+  dedupeKey      String       @unique
+  status         JobStatus    @default(PENDING)
+  attempts       Int          @default(0)
+  maxAttempts    Int          @default(3)
+  availableAt    DateTime     @default(now()) @db.Timestamptz(3)
+  leaseUntil     DateTime?    @db.Timestamptz(3)
+  leaseToken     String?      @db.Uuid
+  lastError      String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@index([status, availableAt])
+  @@index([status, leaseUntil])
+  @@map("jobs")
+}

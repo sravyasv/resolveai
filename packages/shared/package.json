@@ -1,0 +1,10 @@
+{
+  "name": "@resolveai/shared",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

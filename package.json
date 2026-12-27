@@ -1,0 +1,38 @@
+{
+  "name": "resolveai",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "db:generate": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
+    "db:seed": "node --env-file-if-exists=.env --import tsx apps/api/prisma/seed.ts",
+    "dev:api": "node --env-file-if-exists=.env --watch --import tsx apps/api/src/server.ts",
+    "dev:web": "npm run dev -w @resolveai/web",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run",
+    "build": "npm run typecheck && npm run build --workspaces --if-present",
+    "start": "node --env-file-if-exists=.env apps/api/dist/server.js",
+    "db:test": "node --env-file-if-exists=.env --import tsx apps/api/prisma/test-deploy.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "prisma": "6.19.3",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.3",
+      "effect": "3.22.6"
+    },
+    "esbuild": "0.28.2"
+  }
+}
