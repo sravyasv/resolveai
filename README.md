@@ -1,10 +1,12 @@
-# ResolveAI
+# ResolveAI — AI-Powered Proactive Service Recovery
 
 ResolveAI helps service teams recognize when separate complaints may describe the same disruption. A manager reviews the evidence, sends updates to customers who might be affected, and checks whether service actually recovered for each reporter.
 
-![Operations dashboard linking three complaints to one investigation with four potentially affected customers](docs/images/dashboard.png)
+**Live application:** https://resolveai-1063.onrender.com
+> Hosted on Render's free tier. Cold starts may delay access, and continuous availability is not guaranteed. Please use fictional data only.
+![ResolveAI production dashboard](docs/images/production/01-dashboard-dark.png)
 
-The screenshots show synthetic records from a local browser session. The dashboard links to the underlying complaints and distinguishes distinct reporters from the wider potential audience.
+The production screenshots show synthetic records from the deployed application. The dashboard links to the underlying complaints and distinguishes distinct reporters from the wider potential audience.
 
 ## How a report becomes a recovery
 
@@ -110,4 +112,17 @@ Lint uses TypeScript diagnostics for unreachable code, switch fallthrough, overr
 - Job leases support recovery after interruption. External calls can repeat after a crash. Sleeping hosts delay work. Rate limits are process-local and reset on restart.
 - Classification can miss context. Only use fictional reports. CI uses mocks and local rules. A separate manual check succeeded once each with Gemini and Groq. These samples cannot establish ongoing availability or model accuracy.
 - [Neon and Render deployment instructions](docs/deployment.md) cover migrations, runtime secrets, health checks and safe demo initialization.
-- [Configuration and hosting guide](docs/operations.md) covers private provider testing, security, migration and deployment requirements. No public deployment is claimed. Before scaling, measure notification fan-out and evaluate shared throttling.
+- [Configuration and hosting guide](docs/operations.md) covers private provider testing, security, migration and deployment requirements. The application is deployed on Render with Neon PostgreSQL. Gemini classification has been verified in production; Groq has been verified locally. Before scaling, measure notification fan-out and evaluate shared throttling.
+## Production screenshots
+### Operational analytics
+![Operational analytics](docs/images/production/02-dashboard-analytics.png)
+### AI-powered complaint classification
+![Gemini classification and evidence](docs/images/production/03-ai-classification.png)
+### Shared incident management
+![Incident correlation and recovery](docs/images/production/04-incident-workspace.png)
+### Customer support portal
+![Customer portal](docs/images/production/05-customer-portal.png)
+### Proactive customer notifications
+![Incident notifications](docs/images/production/06-proactive-notifications.png)
+### Audit history
+![Audit history](docs/images/production/07-audit-history.png)
