@@ -1,4 +1,4 @@
-.triage { padding:14px 16px; border-radius:8px; background:var(--subtle); overflow-wrap:anywhere; }
+.triage { padding:16px; border:var(--hair); border-radius:var(--pop); background:var(--subtle); overflow-wrap:anywhere; }
 .triage .ticket-meta { justify-content:space-between; }
 .triage .ticket-meta button { min-height:32px; font-size:13px; }
 .progress { display:flex; gap:7px; align-items:center; color:var(--muted); font-size:12px; font-weight:600; }
@@ -8,8 +8,9 @@
 .signals,.quotes { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 12px; margin-top:10px; font-size:14px; }
 .signals span { color:var(--muted); }
 .triage p { margin:6px 0; line-height:1.5; font-size:14px; }
-.quotes q { border-left:2px solid var(--field); padding-left:8px; max-width:100%; }
-.group-note { display:block; color:var(--blue-text); background:var(--blue-bg); margin-top:14px; padding:10px; }
+.quotes q { border-left:2px solid var(--series); color:var(--muted); padding-left:12px; max-width:100%; }
+.group-note a { white-space:nowrap; font-weight:650; }
+.group-note { border-radius:var(--control); display:flex; gap:6px 12px; flex-wrap:wrap; justify-content:space-between; color:var(--blue-text); background:var(--blue-bg); margin-top:14px; padding:10px; }
 .triage form { margin-top:16px; }
 .review-fields { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); }
 main:has(.desk) { max-width:1550px; padding-block:28px; }
@@ -26,7 +27,7 @@ main:has(.desk) { max-width:1550px; padding-block:28px; }
 
 .split {
   display:grid; grid-template-columns:minmax(316px,34%) minmax(0,1fr);
-  background:var(--surface); border:1px solid var(--line); border-radius:10px; overflow:hidden;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--major); box-shadow:var(--shadow); overflow:hidden;
 }
 .queue { border-right:1px solid var(--line); min-width:0; display:flex; flex-direction:column; }
 .queue,.reader { height:clamp(590px,calc(100dvh - 196px),1100px); }
@@ -52,6 +53,7 @@ main:has(.desk) { max-width:1550px; padding-block:28px; }
 .queue-row,.history-row { color:var(--ink); font-weight:400; border-bottom:1px solid var(--line); }
 .queue-row { display:block; padding:14px 16px; }
 .queue-row:focus-visible { outline-offset:-4px; }
+.queue-row[aria-current] b { color:var(--accent); }
 .queue-row[aria-current] { background:var(--tint); box-shadow:inset 4px 0 var(--accent); }
 .queue-row:hover,.history-row:hover { text-decoration:none; background:var(--tint); }
 .queue-row b,.history-row b { display:block; margin:8px 0 4px; font-size:14px; line-height:1.42; }
@@ -81,7 +83,7 @@ main:has(.desk) { max-width:1550px; padding-block:28px; }
 .assign { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .assign select { width:auto; flex:1; max-width:220px; }
 .assign [role=alert] { flex-basis:100%; }
-.compose,.recovery { margin:20px 0; padding:18px; background:var(--canvas); border:1px solid var(--line); border-radius:8px; }
+.compose,.recovery { margin:20px 0; padding:18px; background:var(--canvas); border:1px solid var(--line); border-radius:var(--pop); }
 .switch { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:14px; }
 .switch button { border-color:transparent; color:var(--muted); }
 .switch [aria-pressed=true] { color:var(--accent); background:var(--surface); border-color:var(--line); }
@@ -102,7 +104,12 @@ main:has(.desk) { max-width:1550px; padding-block:28px; }
 .reader .back { display:none; }
 .history .spread { margin:0 0 16px; }
 .history select { width:auto; max-width:100%; font-size:13px; }
-.history-row { padding:16px 8px; }
+.history-row { padding:20px 12px; border-radius:var(--control); }
+.history-row:last-of-type { border-color:transparent; }
+.recovery { background:var(--tint); padding:20px; }
+.recovery button { min-height:44px; }
+.activity .private p { padding:12px; border-radius:var(--control); background:var(--amber-bg); }
+.activity .private .event-head { color:var(--amber-text); }
 .history-row>div { min-width:0; flex:1 1 230px; }
 .tracking h1,.tracking .ticket-detail>.ticket-meta { margin:24px 0; }
 .tracking h2 { margin-bottom:10px; }
@@ -133,9 +140,10 @@ main:has(.desk) { max-width:1550px; padding-block:28px; }
 .row-flags { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
 .severity { display:inline-flex; align-items:center; gap:4px; font-size:12px; text-transform:capitalize; font-weight:550; color:var(--muted); }
 .severity.HIGH,.signals .HIGH { color:var(--danger); }
-.severity.MEDIUM { color:var(--amber-text); }
+.severity.MEDIUM,.signals .MEDIUM { color:var(--amber-text); }
 .desk .switch button { font-size:13px; }
-.compose.private-note { display:block; border-radius:8px; background:var(--amber-bg); color:var(--ink); }
+.compose { background:var(--subtle); }
+.compose.private-note { display:block; border-color:color-mix(in srgb,var(--amber-text) 40%,transparent); border-radius:var(--pop); background:var(--amber-bg); color:var(--ink); }
 .compose.private-note .switch [aria-pressed=true] { color:var(--amber-text); }
 .recovery { background:var(--subtle); }
 .recovery form button { width:100%; }

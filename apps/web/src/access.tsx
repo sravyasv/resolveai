@@ -57,7 +57,7 @@ function Signal() {
     {[0,1,2,3,4,5,6,7,8].map(i => <path key={i}
       d={'M-5 ' + (24 + i*19) + ' H75 C170 ' + (24 + i*19) + ' 170 88 250 88 S350 ' + (i*16) + ' 505 ' + (i*16)}
       stroke="currentColor" strokeWidth="1.6" />)}
-    <circle cx="250" cy="88" r="18" fill="#132333" stroke="currentColor" />
+    <circle cx="250" cy="88" r="18" fill="var(--night)" stroke="currentColor" />
     <path d="M242 88l6 6 10-12" stroke="white" strokeWidth="3" />
   </svg>
 }

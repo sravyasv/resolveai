@@ -183,9 +183,15 @@ function Case({ id, user }: { id: string, user: Session }) {
         <div className="records">
           {tab === 'reports' && <>
             <small>{item.reporters} distinct reporters · First <When date={item.firstReportAt} /> · Latest <When date={item.lastReportAt} /></small>
+            {item.status === 'RESOLVED' && reports.length > 0 && <div className="recovery-count">
+              <CheckCheck size={18}/><strong>{reports.filter(r => r.status === 'RESOLVED').length} of {reports.length} confirmed recovery</strong>
+              <span>{reports.filter(r => r.status === 'WAITING_CUSTOMER').length} awaiting confirmation · {reports.filter(r => r.status === 'REOPENED').length} reopened</span>
+              {counts.reports > reports.length && <small>Current page only</small>}
+            </div>}
             {!reports.length && <Empty>No linked reports.</Empty>}
             {reports.map(r => <article className="report-line" key={r.id}>
-              <div className="op-line"><Link to={'/app/tickets/' + r.id}>{r.subject} ↗</Link><Badge status={r.status} /></div>
+              <small className="ref">#{refCode(r.id)}</small>
+              <div className="op-line"><Link to={'/app/tickets/' + r.id}>{r.subject} <ArrowUpRight size={15}/></Link><Badge status={r.status} /></div>
               <p>{r.summary}</p><small>{r.classificationSource === 'RULES' ? 'Local rules' : r.classificationSource === 'MANUAL' ? 'Staff review' : words(r.classificationSource) + ' AI'} · {words(r.urgency)} urgency · {r.assignedTo?.displayName ?? 'Unassigned'} · <When date={r.createdAt} /></small>
             </article>)}
           </>}

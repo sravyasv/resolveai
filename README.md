@@ -2,7 +2,9 @@
 
 ResolveAI helps service teams recognize when separate complaints may describe the same disruption. A manager reviews the evidence, sends updates to customers who might be affected, and checks whether service actually recovered for each reporter.
 
-![Incident investigation with three original reporters and eight potentially affected customers, synthetic data](docs/images/incident.png)
+![Operations dashboard linking three complaints to one investigation with four potentially affected customers](docs/images/dashboard.png)
+
+The screenshots show synthetic records from a local browser session. The dashboard links to the underlying complaints and distinguishes distinct reporters from the wider potential audience.
 
 ## How a report becomes a recovery
 
@@ -13,9 +15,15 @@ ResolveAI helps service teams recognize when separate complaints may describe th
 5. Confirmation records the potential audience at that moment. Matching customers receive in-app notices even if they never submitted a complaint.
 6. Staff publish progress and report restoration. Each reporter can confirm recovery or reopen their own ticket. Private notes stay in the staff workspace.
 
-The dashboard separates current workload from time-based activity. Both screenshots show fictional records from local browser sessions.
+## Staff and customer views
 
-![Operations overview with report volume, current status and recovery counts](docs/images/dashboard.png)
+Staff can search and filter the inbox, claim work, review classification evidence and follow incident timelines. Role-aware views separate internal notes, customer updates and audit history.
+
+![Dark incident workspace with linked reports, correlation evidence, impact snapshot and investigation history](docs/images/incident.png)
+
+Customers can track their own complaints, read service updates and notifications, and report whether the fix worked. Both workspaces support light, dark and system themes.
+
+<img src="docs/images/customer.png" alt="Customer portal with service updates and complaint history" width="300"> <img src="docs/images/recovery.png" alt="Customer recovery check with options to confirm or reopen" width="300">
 
 ## Architecture
 
@@ -32,6 +40,8 @@ flowchart LR
 
 One Node.js process runs the API and worker. Express serves the built React app on the same origin in production. During development Vite proxies API and health requests. PostgreSQL stores the jobs and business records together.
 
+The API checks the signed session, tenant and current permissions. Workers claim jobs with expiring leases. Gemini and Groq are optional. The server validates structured results and evidence, falls back to local rules and applies deterministic grouping criteria. Only authorized staff can confirm a candidate.
+
 | Location | Responsibility |
 | --- | --- |
 | `apps/web` | React, TypeScript, Vite, React Router, Tailwind and shared light/dark styles |
@@ -39,6 +49,20 @@ One Node.js process runs the API and worker. Express serves the built React app 
 | `apps/api/prisma` | PostgreSQL schema, migrations and optional fictional seed |
 | `packages/shared` | Browser and server response types |
 | `apps/api/tests` | Vitest, Supertest, provider mocks and PostgreSQL integration tests |
+| `scripts` | Isolated provider checks and reproducible local workload measurements |
+
+## Local measurements
+
+The [benchmark report and raw samples](docs/metrics.md) cover a synthetic run on Windows with Node 22, PostgreSQL 16 and local classification. The load generator, server and database shared one machine. These results describe a paced, read-heavy workload. Production capacity and human time savings remain unknown.
+
+| Scenario | Observed result |
+| --- | --- |
+| 20 virtual users, 1,640 reads and 80 submissions over 60.25 seconds | 28.55 requests/s, 21.99 ms mean, 19.20 ms median, 40.38 ms p95, zero unexpected responses |
+| Submissions alone in that run | 115.22 ms p95 for the HTTP response, excluding background work |
+| 397 ordinary classification jobs across workloads | All completed on first claim, 1.56 s p95 including queue delay with a 1.5 s idle poll |
+| Three matched pairs of 30 complaints covering ten incidents per batch | Grouping reduced successful staff API actions from 90 to 30 per batch (66.67%). Both paths required 30 customer confirmations. |
+
+On 42 constructed reports, pairwise grouping had three false matches and three missed matches. Human review remains essential.
 
 ## Run locally
 
@@ -61,7 +85,7 @@ npm run build
 
 ### Optional local container preview
 
-After applying the development migration above to the Compose database, stop any native API using port 4000. Run `docker compose --profile preview up -d --build --wait` and open [localhost:4000](http://localhost:4000). This profile serves the built app over loopback HTTP in development mode with AI off. It never migrates or seeds the database. Stop with `docker compose --profile preview stop` to preserve the volume. Docker execution is pending verification.
+After applying the development migration above to the Compose database, stop any native API using port 4000. Run `docker compose --profile preview up -d --build --wait` and open [localhost:4000](http://localhost:4000). This profile serves the built app over loopback HTTP in development mode with AI off. It never migrates or seeds the database. Stop with `docker compose --profile preview stop` to preserve the volume.
 
 ## Demonstration
 
@@ -84,5 +108,6 @@ Lint uses TypeScript diagnostics for unreachable code, switch fallthrough, overr
 - Customers choose their own membership. Impact is an estimate. A candidate cannot establish a root cause or prove an outage.
 - Notifications are in-app only. Invitations are single-use links shared privately. Signed sessions expire after two hours. A copied session can remain valid after browser logout until expiry.
 - Job leases support recovery after interruption. External calls can repeat after a crash. Sleeping hosts delay work. Rate limits are process-local and reset on restart.
-- Classification can miss context. Only use fictional reports. Provider tests use mocks. Live model availability and accuracy remain unverified.
+- Classification can miss context. Only use fictional reports. CI uses mocks and local rules. A separate manual check succeeded once each with Gemini and Groq. These samples cannot establish ongoing availability or model accuracy.
+- [Neon and Render deployment instructions](docs/deployment.md) cover migrations, runtime secrets, health checks and safe demo initialization.
 - [Configuration and hosting guide](docs/operations.md) covers private provider testing, security, migration and deployment requirements. No public deployment is claimed. Before scaling, measure notification fan-out and evaluate shared throttling.

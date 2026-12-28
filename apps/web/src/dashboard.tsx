@@ -5,6 +5,7 @@ import type { ApiResponse, ManagerOverview, Overview, Session } from '@resolveai
 import { Pending, useResource } from './ui'
 import { Button, Empty, Hint, Metric, Panel } from './primitives'
 import { statuses } from './tickets/parts'
+import { Spotlight } from './spotlight'
 import './dashboard.css'
 
 const tones = ['var(--series)','var(--muted)','var(--secondary)','var(--danger)','var(--success)']
@@ -64,6 +65,7 @@ export function Dashboard({ user }: { user: Session }) {
   const m = data?.data
   const admin = m && 'daily' in m ? m : undefined
   const amount = admin?.responseSeconds
+  const focus = admin && ['INVESTIGATING','CONFIRMED','CANDIDATE','RESOLVED'].find(state => admin.incidents[state])
   const summary = admin && [
     { label:'Awaiting review', value:admin.incidents.CANDIDATE ?? 0, Icon:ClipboardCheck, to:'/app/incidents?status=CANDIDATE' },
     { label:'Active incidents', value:(admin.incidents.CONFIRMED ?? 0) + (admin.incidents.INVESTIGATING ?? 0), Icon:Activity, to:'/app/incidents' },
@@ -80,11 +82,14 @@ export function Dashboard({ user }: { user: Session }) {
       <div className="op-line"><h2>Current workload</h2>
         <small>{admin.classifications.CLASSIFIED ?? 0} classified · {admin.classifications.PENDING ?? 0} pending</small>
       </div>
-      <div className="workload sheet">
-        {summary?.map(({label,value,Icon,to}) => {
-          const stat = <><Icon size={17} /><Metric label={label} value={value}/></>
-          return to ? <Link key={label} to={to}>{stat}<ArrowUpRight size={15}/></Link> : <div key={label}>{stat}</div>
-        })}
+      <div className={focus ? 'workload-row focused' : 'workload-row'}>
+        <div className="workload sheet">
+          {summary?.map(({label,value,Icon,to}) => {
+            const stat = <><Icon size={18} /><Metric label={label} value={value}/></>
+            return to ? <Link key={label} to={to}>{stat}<ArrowUpRight size={15}/></Link> : <div key={label}>{stat}</div>
+          })}
+        </div>
+        {focus && <Spotlight key={focus + revision} status={focus}/>}
       </div>
       <div className="op-title"><h2>Operational analytics</h2>
         <label className="period-picker"><CalendarDays size={16}/>

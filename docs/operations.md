@@ -19,7 +19,43 @@ Use the host secret store. Never put database URLs, session secrets or provider 
 | AI_ENABLED, AI_TIMEOUT_MS | Defaults are false and 8000. Allowed timeout is 1–8000 ms per provider. |
 | GEMINI_API_KEY, GEMINI_MODEL, GROQ_API_KEY, GROQ_MODEL | Optional server-only pairs. Use account-supported model identifiers. Missing pairs are skipped. |
 
-## Test a free provider privately
+## Bounded Windows provider check
+
+This opt-in manual check uses the existing Windows PostgreSQL launcher, Node 22, PowerShell and Microsoft Edge. Run it at the project root. The launcher supplies the local test URL. No changes to the launcher or a repository .env are required. Never run alongside a worker consuming the test database. Keep real keys out of automated tests and CI.
+
+First verify both accounts have **no billing** and that input and output are free in your region. Check [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite), [Groq plan limits](https://console.groq.com/docs/rate-limits) and [Groq strict output support](https://console.groq.com/docs/structured-outputs). This check cannot inspect billing. Skip live mode if uncertain.
+
+One-time preparation after installing the project dependencies, or after application changes:
+
+```powershell
+$db = "$env:LOCALAPPDATA\ResolveAI\db.cmd"
+& $db db:test
+npm.cmd run build
+npm.cmd install --prefix "$env:LOCALAPPDATA\ResolveAI\verification" --ignore-scripts --no-audit --no-fund --save-exact playwright-core@1.56.1
+& $db verify:ai
+```
+
+The offline run should show three Local rules indicators, one candidate, successful cleanup and zero hosted requests. Once this passes, run the next command **once** from a private interactive PowerShell session. Disable session transcripts and screen recording. Never supply keys as command arguments.
+
+```powershell
+& "$env:LOCALAPPDATA\ResolveAI\db.cmd" verify:ai:live
+```
+
+Enter Gemini and then Groq at the two masked prompts. The child PowerShell process uses Read-Host -AsSecureString and passes the plaintext values through temporary process environment variables to Node. The verifier removes those variables before launching Edge. PowerShell clears its copies on exit. Keys still exist in process memory during use. Use a trusted local machine. The check expects a Groq key beginning with gsk_ to help catch swapped inputs.
+
+| Report | Provider path | Expected staff indicator |
+| --- | --- | --- |
+| Internet stopped working | One live gemini-3.1-flash-lite request, no backup | Gemini AI |
+| No internet at home | Injected Gemini result with invented evidence, then one live openai/gpt-oss-20b request | Groq AI |
+| I cannot connect to the internet | Hosted calls disabled | Local rules |
+
+The second primary response is deliberately invalid and generated locally. This tests rejection and fallback without another live Gemini request. The classifier enforces its normal schema, literal evidence and eight-second provider deadline. A valid model output can still require review. No provider retries run in this check.
+
+Each run registers an isolated synthetic organization and three customers via the API. Only this tenant's jobs are claimed. Edge checks the real staff complaint detail labels. No candidate may appear before the third report. Three eligible connectivity classifications should produce one candidate with three distinct reporters and three links. A fallback can still produce a candidate when a live request failed. Check expectedSources, individual attempt statuses, correlated, passed and cleanup separately.
+
+Reports are time-stamped JSON files under `%LOCALAPPDATA%\ResolveAI\verification`. Each live attempt records its requested model, the provider-reported identifier when available, HTTP status when received, classifier outcome and elapsedMs. Time includes the network request and validation. Injected timings are local. One sample per provider cannot establish general speed or accuracy. A timeout, 429 or invalid response is not a live classification success. Respect quotas and investigate before repeating. The harness removes only its own fixtures on normal completion. A forced process kill can leave synthetic records in the test database.
+
+## Optional single-provider setup for a separate development environment
 
 1. Use a separate local instance and database containing only synthetic records. Check pending work first. Enabling a provider affects older jobs and every tenant. Redaction can miss private details. Never use confidential text.
 2. Check [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [limits](https://ai.google.dev/gemini-api/docs/rate-limits) and [structured output support](https://ai.google.dev/gemini-api/docs/structured-output?api=generate-content). Only continue with an unbilled project and a model whose input and output are free for your account and region. Stop if billing or payment details are required. Create a private key in [Google AI Studio](https://aistudio.google.com/apikey) following [Google's key guidance](https://ai.google.dev/gemini-api/docs/api-key).
