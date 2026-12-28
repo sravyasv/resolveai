@@ -1,10 +1,29 @@
-# ResolveAI — AI-Powered Proactive Service Recovery
+# ResolveAI â€” AI-Powered Proactive Service Recovery
 
 ResolveAI helps service teams recognize when separate complaints may describe the same disruption. A manager reviews the evidence, sends updates to customers who might be affected, and checks whether service actually recovered for each reporter.
 
 **Live application:** https://resolveai-1063.onrender.com
 > Hosted on Render's free tier. Cold starts may delay access, and continuous availability is not guaranteed. Please use fictional data only.
 ![ResolveAI production dashboard](docs/images/production/01-dashboard-dark.png)
+
+## Performance and benchmark results
+| Metric | Measured result |
+|---|---|
+| Reduction in staff API operations | 66.7% |
+| Reduction in scripted processing time | 52.1% |
+| HTTP requests tested | 1,935 |
+| Unexpected HTTP failures | 0 |
+| p95 latency at 20 virtual users | 40.38 ms |
+| Incident correlation F1-score | 88.89% |
+| Background jobs completed | 397/397 |
+| Automated regression tests passed | 54/54 |
+These results were obtained through controlled synthetic
+workflow comparisons, local k6 load testing, and automated
+integration tests. They do not represent real-world business
+savings or production-scale performance.
+See the [benchmark methodology and results](docs/metrics.md)
+for test conditions, limitations, and reproducibility instructions.
+
 
 The production screenshots show synthetic records from the deployed application. The dashboard links to the underlying complaints and distinguishes distinct reporters from the wider potential audience.
 
